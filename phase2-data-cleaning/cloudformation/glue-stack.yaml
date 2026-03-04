@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Phase 2 - Data Cleaning with Glue ETL'
+
+Parameters:
+  DataBucketName:
+    Type: String
+    Description: S3 bucket name from Phase 1
+
+Resources:
+  # Glue Job Role
+  GlueJobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: FinSurv-GlueCleaningRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: glue.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole
+      Policies:
+        - PolicyName: S3Access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub 'arn:aws:s3:::${DataBucketName}'
+                  - !Sub 'arn:aws:s3:::${DataBucketName}/*'
+
+  # Glue Cleaning Job
+  CleaningJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: finsurv-cleaning-job
+      Role: !GetAtt GlueJobRole.Arn
+      Command:
+        Name: glueetl
+        ScriptLocation: !Sub 's3://${DataBucketName}/scripts/clean_data.py'
+        PythonVersion: '3'
+      DefaultArguments:
+        '--job-bookmark-option': 'job-bookmark-disable'
+        '--BUCKET': !Ref DataBucketName
+        '--enable-metrics': 'true'
+        '--enable-spark-ui': 'true'
+        '--enable-job-insights': 'true'
+        '--enable-glue-datacatalog': 'true'
+      GlueVersion: '4.0'
+      MaxRetries: 1
+      Timeout: 60
+      NumberOfWorkers: 5
+      WorkerType: G.1X
+
+  # Validation Lambda Role
+  ValidationLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: FinSurv-Phase2ValidationRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: S3Access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub 'arn:aws:s3:::${DataBucketName}'
+                  - !Sub 'arn:aws:s3:::${DataBucketName}/*'
+        - PolicyName: GlueAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - glue:StartJobRun
+                  - glue:GetJobRun
+                Resource: '*'
+
+Outputs:
+  GlueJobName:
+    Value: !Ref CleaningJob
+    Description: Glue cleaning job name
+  
+  ValidationLambdaRoleArn:
+    Value: !GetAtt ValidationLambdaRole.Arn
+    Description: Validation Lambda role ARN

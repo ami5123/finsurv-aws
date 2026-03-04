@@ -1,0 +1,37 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Phase 3 - Exception Detection with Glue ETL'
+
+Parameters:
+  DataBucketName:
+    Type: String
+    Description: S3 bucket name from Phase 1
+
+Resources:
+  # Glue Job for Exception Detection
+  ExceptionDetectionJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: finsurv-exception-detection
+      Role: !Sub 'arn:aws:iam::${AWS::AccountId}:role/FinSurv-GlueCleaningRole'
+      Command:
+        Name: glueetl
+        ScriptLocation: !Sub 's3://${DataBucketName}/scripts/detect_exceptions.py'
+        PythonVersion: '3'
+      DefaultArguments:
+        '--job-bookmark-option': 'job-bookmark-disable'
+        '--BUCKET': !Ref DataBucketName
+        '--enable-metrics': 'true'
+        '--enable-spark-ui': 'true'
+        '--enable-job-insights': 'true'
+        '--enable-glue-datacatalog': 'true'
+        '--additional-python-modules': 'openpyxl'
+      GlueVersion: '4.0'
+      MaxRetries: 1
+      Timeout: 60
+      NumberOfWorkers: 3
+      WorkerType: G.1X
+
+Outputs:
+  JobName:
+    Value: !Ref ExceptionDetectionJob
+    Description: Exception detection job name

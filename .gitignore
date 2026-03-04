@@ -1,0 +1,39 @@
+# Build artifacts
+*.zip
+build/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+venv/
+env/
+
+# Node
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Data files
+*.xlsx
+*.xls
+*.csv
+*.docx
+*.doc
+
+# AWS
+.aws-sam/

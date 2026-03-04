@@ -1,0 +1,77 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Phase 4 - Glue Data Catalog for Quick Suite'
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: finsurv-data-863761415698
+    Description: S3 bucket containing exception data
+
+Resources:
+  # Glue Database
+  FinSurvDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: finsurv_db
+        Description: Financial Surveillance exception data
+
+  # Glue Table for Exceptions
+  ExceptionsTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref FinSurvDatabase
+      TableInput:
+        Name: exceptions
+        Description: Clients exceeding FX compliance limits
+        TableType: EXTERNAL_TABLE
+        StorageDescriptor:
+          Columns:
+            - Name: resident_id_key
+              Type: bigint
+              Comment: Client identifier
+            - Name: sda_total
+              Type: double
+              Comment: Total SDA transactions
+            - Name: fca_total
+              Type: double
+              Comment: Total FCA transactions
+            - Name: repatriation_total
+              Type: double
+              Comment: Total repatriation transactions
+            - Name: combined_total
+              Type: double
+              Comment: Net combined total
+            - Name: sda_violation
+              Type: boolean
+              Comment: Exceeds R1M SDA limit
+            - Name: fca_violation
+              Type: boolean
+              Comment: Exceeds R10M FCA limit
+            - Name: combined_violation
+              Type: boolean
+              Comment: Exceeds R11M combined limit
+          Location: !Sub 's3://${BucketName}/processed/exceptions/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+
+Outputs:
+  DatabaseName:
+    Description: Glue database name
+    Value: !Ref FinSurvDatabase
+    Export:
+      Name: FinSurv-DatabaseName
+  
+  TableName:
+    Description: Exceptions table name
+    Value: !Ref ExceptionsTable
+    Export:
+      Name: FinSurv-ExceptionsTable
+  
+  AthenaQuery:
+    Description: Sample Athena query
+    Value: SELECT * FROM finsurv_db.exceptions LIMIT 10;
